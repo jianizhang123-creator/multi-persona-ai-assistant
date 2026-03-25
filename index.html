@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Persona AI Demo</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; background: #f5f5f7; color: #1d1d1f; min-height: 100vh; }
+
+.header { background: #fff; padding: 20px 24px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; }
+.header h1 { font-size: 20px; font-weight: 600; }
+.header .badge { font-size: 11px; background: #007aff; color: #fff; padding: 2px 8px; border-radius: 10px; }
+
+.container { max-width: 960px; margin: 0 auto; padding: 24px; }
+
+/* Control panel */
+.panel { background: #fff; border-radius: 16px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.panel-title { font-size: 14px; font-weight: 600; color: #86868b; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+.form-row { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.form-group { flex: 1; min-width: 200px; }
+.form-group label { display: block; font-size: 13px; font-weight: 500; color: #6e6e73; margin-bottom: 6px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 10px 14px; border: 1px solid #d2d2d7; border-radius: 10px;
+  font-size: 14px; font-family: inherit; background: #fafafa; transition: all 0.2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: #007aff; background: #fff; box-shadow: 0 0 0 3px rgba(0,122,255,0.1);
+}
+.form-group textarea { resize: vertical; min-height: 60px; }
+
+/* Persona selector */
+.persona-selector { display: flex; gap: 10px; margin-bottom: 16px; }
+.persona-btn {
+  flex: 1; padding: 14px 16px; border: 2px solid #d2d2d7; border-radius: 14px; cursor: pointer;
+  background: #fff; transition: all 0.2s; text-align: center;
+}
+.persona-btn:hover { border-color: #86868b; }
+.persona-btn.active-warm { border-color: #ff6b9d; background: #fff0f5; }
+.persona-btn.active-sarcastic { border-color: #ff9500; background: #fff8f0; }
+.persona-btn.active-humorous { border-color: #30d158; background: #f0fff4; }
+.persona-btn .emoji { font-size: 28px; display: block; margin-bottom: 6px; }
+.persona-btn .name { font-size: 14px; font-weight: 600; }
+.persona-btn .desc { font-size: 11px; color: #86868b; margin-top: 2px; }
+
+/* Scenario tags */
+.scenario-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenario-tag {
+  padding: 6px 14px; border: 1px solid #d2d2d7; border-radius: 20px; cursor: pointer;
+  font-size: 13px; background: #fff; transition: all 0.2s; white-space: nowrap;
+}
+.scenario-tag:hover { border-color: #007aff; color: #007aff; }
+.scenario-tag.active { background: #007aff; color: #fff; border-color: #007aff; }
+
+/* Buttons */
+.btn-row { display: flex; gap: 10px; margin-top: 20px; }
+.btn {
+  padding: 12px 28px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; font-family: inherit;
+}
+.btn-primary { background: #007aff; color: #fff; }
+.btn-primary:hover { background: #0066d6; }
+.btn-primary:disabled { background: #d2d2d7; cursor: not-allowed; }
+.btn-compare { background: #5856d6; color: #fff; }
+.btn-compare:hover { background: #4a48c4; }
+.btn-compare:disabled { background: #d2d2d7; cursor: not-allowed; }
+
+/* Result cards */
+.results { display: flex; gap: 16px; flex-wrap: wrap; }
+
+.result-card {
+  flex: 1; min-width: 280px; background: #fff; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.3s;
+}
+.result-card.warm { border-top: 3px solid #ff6b9d; }
+.result-card.sarcastic { border-top: 3px solid #ff9500; }
+.result-card.humorous { border-top: 3px solid #30d158; }
+
+.card-header { padding: 16px 20px 12px; display: flex; align-items: center; gap: 10px; }
+.card-header .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.card-header .avatar.warm { background: #fff0f5; }
+.card-header .avatar.sarcastic { background: #fff8f0; }
+.card-header .avatar.humorous { background: #f0fff4; }
+.card-header .info .persona-name { font-size: 14px; font-weight: 600; }
+.card-header .info .route-tag { font-size: 11px; color: #86868b; }
+
+.card-body { padding: 0 20px 20px; }
+
+/* Mock record card */
+.record-mock {
+  background: #f5f5f7; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
+  font-size: 13px; color: #6e6e73;
+}
+.record-mock .cat { display: inline-block; background: #e8f0fe; color: #1a73e8; padding: 2px 8px; border-radius: 6px; font-size: 12px; margin-right: 8px; }
+.record-mock .amount { float: right; font-weight: 600; color: #1d1d1f; }
+
+/* Buddy reply bubble */
+.bubble-wrap { display: flex; align-items: flex-start; gap: 8px; }
+.bubble-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.bubble {
+  position: relative; padding: 10px 14px; border-radius: 4px 14px 14px 14px;
+  font-size: 14px; line-height: 1.6; max-width: 85%; animation: fadeInUp 0.4s ease;
+}
+.bubble.warm { background: #fff0f5; color: #c2185b; }
+.bubble.sarcastic { background: #fff8f0; color: #e65100; }
+.bubble.humorous { background: #f0fff4; color: #1b5e20; }
+.bubble.null-reply { background: #f5f5f7; color: #86868b; font-style: italic; }
+
+/* Style badges */
+.style-badge {
+  display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 8px;
+  margin-top: 8px; font-weight: 500;
+}
+.style-badge.celebration { background: #fef3c7; color: #92400e; }
+.style-badge.budget_alert { background: #fee2e2; color: #991b1b; }
+.style-badge.care { background: #ede9fe; color: #5b21b6; }
+.style-badge.greeting { background: #dbeafe; color: #1e40af; }
+.style-badge.default { background: #f3f4f6; color: #6b7280; }
+.style-badge.reminder { background: #fef9c3; color: #854d0e; }
+.style-badge.welcome_back { background: #d1fae5; color: #065f46; }
+.style-badge.active { background: #cffafe; color: #155e75; }
+.style-badge.expense_insight { background: #e0e7ff; color: #3730a3; }
+
+.loading { text-align: center; padding: 40px; color: #86868b; }
+.loading .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #d2d2d7; border-top-color: #007aff; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Preset buttons */
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.preset-btn {
+  padding: 6px 12px; border: 1px solid #d2d2d7; border-radius: 8px; cursor: pointer;
+  font-size: 12px; background: #fff; transition: all 0.15s;
+}
+.preset-btn:hover { background: #f5f5f7; border-color: #007aff; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Multi-Persona AI Assistant Demo</h1>
+  <span class="badge">Live API</span>
+</div>
+
+<div class="container">
+  <!-- Quick test presets -->
+  <div class="panel">
+    <div class="panel-title">Quick Test Presets</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="loadPreset('streak7')">7-Day Streak</button>
+      <button class="preset-btn" onclick="loadPreset('budget80')">Budget 80%</button>
+      <button class="preset-btn" onclick="loadPreset('budget100')">Budget 100%</button>
+      <button class="preset-btn" onclick="loadPreset('large')">Large Expense</button>
+      <button class="preset-btn" onclick="loadPreset('emotion')">Emotional (Degrade)</button>
+      <button class="preset-btn" onclick="loadPreset('sick')">Sick (Degrade)</button>
+      <button class="preset-btn" onclick="loadPreset('poison')">Blocked Keyword</button>
+      <button class="preset-btn" onclick="loadPreset('holiday')">Holiday Greeting</button>
+      <button class="preset-btn" onclick="loadPreset('return')">Comeback Reminder</button>
+      <button class="preset-btn" onclick="loadPreset('first')">First Record</button>
+      <button class="preset-btn" onclick="loadPreset('active')">High Frequency</button>
+      <button class="preset-btn" onclick="loadPreset('subscribe')">Subscription</button>
+      <button class="preset-btn" onclick="loadPreset('quote_lunch')">Quote - Lunch</button>
+      <button class="preset-btn" onclick="loadPreset('quote_gift')">Quote - Gift</button>
+    </div>
+  </div>
+
+  <!-- Persona selection -->
+  <div class="panel">
+    <div class="panel-title">Select Persona</div>
+    <div class="persona-selector">
+      <div class="persona-btn active-warm" data-persona="warm" onclick="selectPersona(this)">
+        <span class="emoji">🧸</span>
+        <div class="name">Warm & Comforting</div>
+        <div class="desc">Gentle, supportive friend</div>
+      </div>
+      <div class="persona-btn" data-persona="sarcastic" onclick="selectPersona(this)">
+        <span class="emoji">😏</span>
+        <div class="name">Sarcastic & Witty</div>
+        <div class="desc">Playful teasing friend</div>
+      </div>
+      <div class="persona-btn" data-persona="humorous" onclick="selectPersona(this)">
+        <span class="emoji">🎭</span>
+        <div class="name">Humorous & Creative</div>
+        <div class="desc">Joke-cracking friend</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input area -->
+  <div class="panel">
+    <div class="panel-title">Record Input</div>
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label>User Input</label>
+        <input type="text" id="query" placeholder="e.g.: 星巴克35元、感冒药25元、心情不好..." value="包子4元">
+      </div>
+      <div class="form-group">
+        <label>Frequency</label>
+        <select id="frequency">
+          <option value="occasional">Occasional (Default)</option>
+          <option value="always">Always</option>
+          <option value="never">Never</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Trigger Scenario</label>
+        <select id="scenario" onchange="onScenarioChange()">
+          <option value="">None (QUOTE route)</option>
+          <option value="consecutive_days_streak">Consecutive Days Streak</option>
+          <option value="total_days_milestone">Total Days Milestone</option>
+          <option value="inactive_user_reminder">Inactive User Reminder</option>
+          <option value="first_record_completed">First Record</option>
+          <option value="first_income_record">First Income</option>
+          <option value="first_category_usage">First Category Usage</option>
+          <option value="large_expense_insight">Large Expense</option>
+          <option value="daily_high_frequency">Daily High Frequency</option>
+          <option value="subscription_expense_reminder">Subscription Reminder</option>
+          <option value="todo_time_conflict_warning">Todo Time Conflict</option>
+          <option value="total_budget_conflict_warning">Total Budget Alert</option>
+          <option value="category_budget_conflict_warning">Category Budget Alert</option>
+          <option value="suggest_add_total_budget">Suggest Total Budget</option>
+          <option value="suggest_add_category_budget">Suggest Category Budget</option>
+          <option value="weekly_encouragement">Weekly Encouragement</option>
+          <option value="holiday_greeting">Holiday Greeting</option>
+          <option value="health_concern_detected">Health Concern</option>
+          <option value="emotional_state_detected">Emotional State</option>
+          <option value="idea_with_action_request">Idea with Action</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Scenario Value</label>
+        <input type="text" id="scenario_value" placeholder="e.g.: 7, true, 80%" value="7">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-send" onclick="sendSingle()">Send (Current Persona)</button>
+      <button class="btn btn-compare" id="btn-compare" onclick="sendCompare()">Compare All 3 Personas</button>
+    </div>
+  </div>
+
+  <!-- Results area -->
+  <div id="results-area"></div>
+</div>
+
+<script>
+// State
+let currentPersona = 'warm';
+
+const PERSONA_NAMES = { warm: 'Warm & Comforting', sarcastic: 'Sarcastic & Witty', humorous: 'Humorous & Creative' };
+const PERSONA_EMOJI = { warm: '🧸', sarcastic: '😏', humorous: '🎭' };
+
+const SCENARIO_STYLES = {
+  consecutive_days_streak: 'celebration', total_days_milestone: 'celebration',
+  first_record_completed: 'celebration', first_income_record: 'celebration', first_category_usage: 'celebration',
+  total_budget_conflict_warning: 'budget_alert', category_budget_conflict_warning: 'budget_alert',
+  suggest_add_total_budget: 'budget_alert', suggest_add_category_budget: 'budget_alert',
+  large_expense_insight: 'expense_insight',
+  weekly_encouragement: 'greeting', holiday_greeting: 'greeting',
+  health_concern_detected: 'care', emotional_state_detected: 'care',
+  subscription_expense_reminder: 'reminder', todo_time_conflict_warning: 'reminder',
+  inactive_user_reminder: 'welcome_back',
+  daily_high_frequency: 'active',
+  idea_with_action_request: 'default',
+};
+const STYLE_LABELS = {
+  celebration: 'celebration', budget_alert: 'budget alert', expense_insight: 'expense insight',
+  greeting: 'greeting', care: 'care', reminder: 'reminder',
+  welcome_back: 'welcome back', active: 'active', default: 'default',
+};
+
+// Presets
+const PRESETS = {
+  streak7: { query: '包子4元', scenario: 'consecutive_days_streak', value: '7', freq: 'occasional' },
+  budget80: { query: '星巴克35元', scenario: 'total_budget_conflict_warning', value: '80%', freq: 'occasional' },
+  budget100: { query: '淘宝购物200元', scenario: 'total_budget_conflict_warning', value: '100%', freq: 'occasional' },
+  large: { query: '买了一件羽绒服', scenario: 'large_expense_insight', value: 'true', freq: 'occasional' },
+  emotion: { query: '心情不好 买了杯奶茶', scenario: 'emotional_state_detected', value: 'true', freq: 'occasional' },
+  sick: { query: '感冒药25元', scenario: 'health_concern_detected', value: 'true', freq: 'occasional' },
+  poison: { query: '老鼠药15元', scenario: 'health_concern_detected', value: 'true', freq: 'occasional' },
+  holiday: { query: '年夜饭聚餐', scenario: 'holiday_greeting', value: '春节', freq: 'occasional' },
+  return: { query: '咖啡15元', scenario: 'inactive_user_reminder', value: 'true', freq: 'occasional' },
+  first: { query: '午饭15元', scenario: 'first_record_completed', value: 'true', freq: 'occasional' },
+  active: { query: '烧烤40元', scenario: 'daily_high_frequency', value: 'true', freq: 'occasional' },
+  subscribe: { query: '腾讯视频会员25元', scenario: 'subscription_expense_reminder', value: 'true', freq: 'occasional' },
+  quote_lunch: { query: '午饭外卖28元', scenario: '', value: '', freq: 'always' },
+  quote_gift: { query: '给妈妈买了条围巾', scenario: '', value: '', freq: 'always' },
+};
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  document.getElementById('query').value = p.query;
+  document.getElementById('scenario').value = p.scenario;
+  document.getElementById('scenario_value').value = p.value;
+  document.getElementById('frequency').value = p.freq;
+}
+
+function selectPersona(el) {
+  document.querySelectorAll('.persona-btn').forEach(b => b.className = 'persona-btn');
+  const pid = el.dataset.persona;
+  el.classList.add('active-' + pid);
+  currentPersona = pid;
+}
+
+function onScenarioChange() {
+  const sel = document.getElementById('scenario').value;
+  const valInput = document.getElementById('scenario_value');
+  if (['consecutive_days_streak', 'total_days_milestone'].includes(sel)) valInput.value = '7';
+  else if (sel.includes('budget_conflict')) valInput.value = '80%';
+  else if (sel === 'holiday_greeting') valInput.value = '春节';
+  else if (sel) valInput.value = 'true';
+  else valInput.value = '';
+}
+
+function getPayload(persona) {
+  const query = document.getElementById('query').value;
+  const scenario = document.getElementById('scenario').value || null;
+  const sv = document.getElementById('scenario_value').value;
+  const frequency = document.getElementById('frequency').value;
+  let scenario_value = sv;
+  if (sv === 'true') scenario_value = true;
+  else if (sv === 'false') scenario_value = false;
+  else if (/^\d+$/.test(sv)) scenario_value = parseInt(sv);
+
+  return {
+    persona: persona || currentPersona,
+    query, scenario, scenario_value, frequency,
+    r_result: { type: 'accounting', title: query },
+  };
+}
+
+function renderCard(persona, data, query) {
+  const style = data.route === 'scenario' ? (SCENARIO_STYLES[document.getElementById('scenario').value] || 'default') : 'default';
+  const quote = data.quote;
+  const bubbleClass = quote ? persona : 'null-reply';
+  const quoteText = data.route === 'skipped' ? '[ Skipped - frequency set to never ]' : (quote || '[ null - Buddy chose silence ]');
+  const styleBadge = data.route !== 'skipped' ? `<span class="style-badge ${style}">${STYLE_LABELS[style] || style}</span>` : '';
+
+  return `
+    <div class="result-card ${persona}">
+      <div class="card-header">
+        <div class="avatar ${persona}">${PERSONA_EMOJI[persona]}</div>
+        <div class="info">
+          <div class="persona-name">${PERSONA_NAMES[persona]}</div>
+          <div class="route-tag">${data.route === 'scenario' ? 'SCENARIO route' : data.route === 'quote' ? 'QUOTE route' : 'Not invoked'}</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="record-mock">
+          <span class="cat">Record</span>${query}
+        </div>
+        <div class="bubble-wrap">
+          <div class="bubble-avatar">${PERSONA_EMOJI[persona]}</div>
+          <div>
+            <div class="bubble ${bubbleClass}">${quoteText}</div>
+            ${styleBadge}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function sendSingle() {
+  const area = document.getElementById('results-area');
+  area.innerHTML = '<div class="loading"><span class="spinner"></span>Buddy is thinking...</div>';
+  disableButtons(true);
+
+  try {
+    const payload = getPayload();
+    const res = await fetch('/api/reply', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const data = await res.json();
+    area.innerHTML = `<div class="results">${renderCard(currentPersona, data, payload.query)}</div>`;
+  } catch(e) {
+    area.innerHTML = `<div class="panel" style="color:red">Error: ${e.message}</div>`;
+  }
+  disableButtons(false);
+}
+
+async function sendCompare() {
+  const area = document.getElementById('results-area');
+  area.innerHTML = '<div class="loading"><span class="spinner"></span>All 3 personas thinking...</div>';
+  disableButtons(true);
+
+  try {
+    const payload = getPayload();
+    const res = await fetch('/api/batch', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const results = await res.json();
+    const cards = ['warm', 'sarcastic', 'humorous'].map(p => renderCard(p, results[p], payload.query)).join('');
+    area.innerHTML = `<div class="results">${cards}</div>`;
+  } catch(e) {
+    area.innerHTML = `<div class="panel" style="color:red">Error: ${e.message}</div>`;
+  }
+  disableButtons(false);
+}
+
+function disableButtons(disabled) {
+  document.getElementById('btn-send').disabled = disabled;
+  document.getElementById('btn-compare').disabled = disabled;
+}
+</script>
+</body>
+</html>
